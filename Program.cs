@@ -6,6 +6,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -157,7 +158,13 @@ public sealed record BatteryStatsSummary(
 public sealed class BatteryHistoryStore
 {
     private const int MaxStoredEntries = 5000;
+    private const int ReboundJumpThresholdPercent = 15;
+    private const int MinimumDropPercent = 5;
+    private const double MinimumWindowHours = 6.0;
+    private static readonly TimeSpan UnchangedHeartbeatInterval = TimeSpan.FromMinutes(60);
+
     private readonly object _fileLock = new();
+    private BatteryHistoryEntry? _lastLoggedEntry;
 
     private static string GetHistoryFilePath()
     {
@@ -168,18 +175,27 @@ public sealed class BatteryHistoryStore
     {
         try
         {
-            var entry = new BatteryHistoryEntry(
-                DateTime.UtcNow,
-                reading.DeviceId,
-                reading.DeviceName,
-                reading.Percentage,
-                cycleStartUtc);
-
-            string line = JsonSerializer.Serialize(entry);
+            DateTime nowUtc = DateTime.UtcNow;
 
             lock (_fileLock)
             {
                 string path = GetHistoryFilePath();
+                EnsureLastLoggedEntryLoadedLocked(path);
+
+                if (ShouldSkipDuplicateLocked(reading, cycleStartUtc, nowUtc))
+                {
+                    return;
+                }
+
+                var entry = new BatteryHistoryEntry(
+                    nowUtc,
+                    reading.DeviceId,
+                    reading.DeviceName,
+                    reading.Percentage,
+                    cycleStartUtc);
+
+                string line = JsonSerializer.Serialize(entry);
+
                 string? dir = Path.GetDirectoryName(path);
                 if (!string.IsNullOrWhiteSpace(dir))
                 {
@@ -187,6 +203,7 @@ public sealed class BatteryHistoryStore
                 }
 
                 File.AppendAllText(path, line + Environment.NewLine);
+                _lastLoggedEntry = entry;
                 TrimIfNeeded(path);
             }
         }
@@ -196,7 +213,43 @@ public sealed class BatteryHistoryStore
         }
     }
 
-    public IReadOnlyList<BatteryHistoryEntry> ReadRecent(string? deviceId, DateTime cycleStartUtc, int limit = 250)
+    private void EnsureLastLoggedEntryLoadedLocked(string path)
+    {
+        if (_lastLoggedEntry is not null || !File.Exists(path))
+        {
+            return;
+        }
+
+        try
+        {
+            string? lastLine = File.ReadLines(path).LastOrDefault(l => !string.IsNullOrWhiteSpace(l));
+            if (!string.IsNullOrWhiteSpace(lastLine))
+            {
+                _lastLoggedEntry = JsonSerializer.Deserialize<BatteryHistoryEntry>(lastLine);
+            }
+        }
+        catch
+        {
+            _lastLoggedEntry = null;
+        }
+    }
+
+    private bool ShouldSkipDuplicateLocked(BatteryReading reading, DateTime cycleStartUtc, DateTime nowUtc)
+    {
+        if (_lastLoggedEntry is null)
+        {
+            return false;
+        }
+
+        bool sameDevice = string.Equals(_lastLoggedEntry.DeviceId, reading.DeviceId, StringComparison.OrdinalIgnoreCase);
+        bool samePercentage = _lastLoggedEntry.Percentage == reading.Percentage;
+        bool sameCycle = Math.Abs((_lastLoggedEntry.CycleStartUtc - cycleStartUtc).TotalSeconds) < 2;
+        bool withinHeartbeat = (nowUtc - _lastLoggedEntry.TimestampUtc) < UnchangedHeartbeatInterval;
+
+        return sameDevice && samePercentage && sameCycle && withinHeartbeat;
+    }
+
+    public IReadOnlyList<BatteryHistoryEntry> ReadAllEntries(int limit = MaxStoredEntries)
     {
         try
         {
@@ -228,13 +281,7 @@ public sealed class BatteryHistoryStore
                         continue;
                     }
 
-                    bool matchesDevice = string.IsNullOrWhiteSpace(deviceId) ||
-                                         string.Equals(item.DeviceId, deviceId, StringComparison.OrdinalIgnoreCase);
-
-                    if (matchesDevice && item.TimestampUtc >= cycleStartUtc.AddMinutes(-1))
-                    {
-                        list.Add(item);
-                    }
+                    list.Add(item);
                 }
                 catch
                 {
@@ -255,6 +302,92 @@ public sealed class BatteryHistoryStore
         }
     }
 
+    public IReadOnlyList<BatteryHistoryEntry> ReadRecent(string? deviceId, DateTime cycleStartUtc, int limit = 250)
+    {
+        IReadOnlyList<BatteryHistoryEntry> all = ReadAllEntries(MaxStoredEntries);
+        if (all.Count == 0)
+        {
+            return [];
+        }
+
+        var list = new List<BatteryHistoryEntry>();
+        foreach (var item in all)
+        {
+            bool matchesDevice = string.IsNullOrWhiteSpace(deviceId) ||
+                                 string.Equals(item.DeviceId, deviceId, StringComparison.OrdinalIgnoreCase);
+
+            if (matchesDevice && item.TimestampUtc >= cycleStartUtc.AddMinutes(-1))
+            {
+                list.Add(item);
+            }
+        }
+
+        if (list.Count > limit)
+        {
+            return list.Skip(list.Count - limit).ToList();
+        }
+
+        return list;
+    }
+
+    public bool ExportToCsv(string destinationCsvPath, out int exportedCount, out string? errorMessage)
+    {
+        exportedCount = 0;
+        errorMessage = null;
+
+        try
+        {
+            IReadOnlyList<BatteryHistoryEntry> entries = ReadAllEntries(MaxStoredEntries);
+            var sb = new StringBuilder();
+            sb.AppendLine("TimestampUtc,TimestampLocal,Percentage,DeviceName,DeviceId,CycleStartUtc");
+
+            foreach (var entry in entries)
+            {
+                string utcStr = entry.TimestampUtc.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture);
+                string localStr = entry.TimestampUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
+                string pctStr = entry.Percentage.ToString(CultureInfo.InvariantCulture);
+                string nameCsv = EscapeCsv(entry.DeviceName);
+                string idCsv = EscapeCsv(entry.DeviceId);
+                string cycleCsv = EscapeCsv(entry.CycleStartUtc.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture));
+
+                sb.Append(EscapeCsv(utcStr)).Append(',')
+                  .Append(EscapeCsv(localStr)).Append(',')
+                  .Append(pctStr).Append(',')
+                  .Append(nameCsv).Append(',')
+                  .Append(idCsv).Append(',')
+                  .AppendLine(cycleCsv);
+
+                exportedCount++;
+            }
+
+            string? dir = Path.GetDirectoryName(destinationCsvPath);
+            if (!string.IsNullOrWhiteSpace(dir))
+            {
+                Directory.CreateDirectory(dir);
+            }
+
+            File.WriteAllText(destinationCsvPath, sb.ToString(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+            return true;
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+            return false;
+        }
+    }
+
+    private static string EscapeCsv(string? value)
+    {
+        string text = value ?? string.Empty;
+        bool needsQuotes = text.Contains(',') || text.Contains('"') || text.Contains('\n') || text.Contains('\r');
+        if (!needsQuotes)
+        {
+            return text;
+        }
+
+        return "\"" + text.Replace("\"", "\"\"") + "\"";
+    }
+
     public BatteryStatsSummary BuildSummary(
         BatteryReading? currentReading,
         string? selectedDeviceId,
@@ -263,13 +396,14 @@ public sealed class BatteryHistoryStore
     {
         DateTime nowUtc = DateTime.UtcNow;
         double ageDays = Math.Max(0, (nowUtc - cycleStartUtc).TotalDays);
-        IReadOnlyList<BatteryHistoryEntry> entries = ReadRecent(selectedDeviceId, cycleStartUtc, 500);
+        string? effectiveDeviceId = currentReading?.DeviceId ?? selectedDeviceId;
+        IReadOnlyList<BatteryHistoryEntry> entries = ReadRecent(effectiveDeviceId, cycleStartUtc, 500);
 
         string latestText = entries.Count > 0
             ? $"Log: {entries[^1].TimestampUtc.ToLocalTime():dd.MM HH:mm} ({entries[^1].Percentage}%)"
             : "Log: No samples yet";
 
-        string estimateText = EstimateRemaining(currentReading, entries, cycleStartUtc, nowUtc);
+        string estimateText = EstimateRemaining(currentReading, entries, nowUtc);
 
         return new BatteryStatsSummary(
             SampleCount: entries.Count,
@@ -279,10 +413,29 @@ public sealed class BatteryHistoryStore
             LatestLogText: latestText);
     }
 
+    private static List<BatteryHistoryEntry> SliceFromLatestRebound(IReadOnlyList<BatteryHistoryEntry> entries)
+    {
+        if (entries.Count == 0)
+        {
+            return [];
+        }
+
+        int startIndex = 0;
+        for (int i = 1; i < entries.Count; i++)
+        {
+            int delta = entries[i].Percentage - entries[i - 1].Percentage;
+            if (delta >= ReboundJumpThresholdPercent)
+            {
+                startIndex = i;
+            }
+        }
+
+        return entries.Skip(startIndex).ToList();
+    }
+
     private static string EstimateRemaining(
         BatteryReading? currentReading,
         IReadOnlyList<BatteryHistoryEntry> entries,
-        DateTime cycleStartUtc,
         DateTime nowUtc)
     {
         if (currentReading is null)
@@ -295,26 +448,26 @@ public sealed class BatteryHistoryStore
             return "Est. left: 0h";
         }
 
-        if (entries.Count >= 2)
+        List<BatteryHistoryEntry> window = SliceFromLatestRebound(entries);
+        if (window.Count == 0)
         {
-            BatteryHistoryEntry first = entries[0];
-            BatteryHistoryEntry last = entries[^1];
-            double elapsedHours = (last.TimestampUtc - first.TimestampUtc).TotalHours;
-            int dropPercent = first.Percentage - last.Percentage;
-
-            if (elapsedHours >= 1.0 && dropPercent > 0)
-            {
-                double percentPerHour = dropPercent / elapsedHours;
-                double remainingHours = currentReading.Percentage / percentPerHour;
-                return FormatRemainingDuration(remainingHours);
-            }
+            return "Est. left: Collecting data...";
         }
 
-        double cycleHours = (nowUtc - cycleStartUtc).TotalHours;
-        int totalDrop = 100 - currentReading.Percentage;
-        if (cycleHours >= 2.0 && totalDrop > 0)
+        BatteryHistoryEntry last = window[^1];
+        if (currentReading.Percentage - last.Percentage >= ReboundJumpThresholdPercent)
         {
-            double percentPerHour = totalDrop / cycleHours;
+            return "Est. left: Collecting data...";
+        }
+
+        BatteryHistoryEntry first = window[0];
+        DateTime effectiveEndUtc = nowUtc > last.TimestampUtc ? nowUtc : last.TimestampUtc;
+        double elapsedHours = (effectiveEndUtc - first.TimestampUtc).TotalHours;
+        int dropPercent = first.Percentage - currentReading.Percentage;
+
+        if (elapsedHours >= MinimumWindowHours && dropPercent >= MinimumDropPercent)
+        {
+            double percentPerHour = dropPercent / elapsedHours;
             double remainingHours = currentReading.Percentage / percentPerHour;
             return FormatRemainingDuration(remainingHours);
         }
@@ -759,6 +912,9 @@ public sealed class TrayBatteryApp : ApplicationContext
         _estimateItem = new ToolStripMenuItem("Est. left: Collecting data...") { Enabled = false };
         _latestLogItem = new ToolStripMenuItem("Log: No samples yet") { Enabled = false };
 
+        var exportCsvItem = new ToolStripMenuItem("Export History to CSV...");
+        exportCsvItem.Click += (_, _) => ExportHistoryCsv();
+
         var resetBatteryItem = new ToolStripMenuItem("New Battery Installed (Reset Counter)");
         resetBatteryItem.Click += async (_, _) => await ResetBatteryCounterAsync();
 
@@ -768,6 +924,7 @@ public sealed class TrayBatteryApp : ApplicationContext
         _statsSubMenu.DropDownItems.Add(_estimateItem);
         _statsSubMenu.DropDownItems.Add(_latestLogItem);
         _statsSubMenu.DropDownItems.Add(new ToolStripSeparator());
+        _statsSubMenu.DropDownItems.Add(exportCsvItem);
         _statsSubMenu.DropDownItems.Add(resetBatteryItem);
 
         var thresholdSubMenu = new ToolStripMenuItem("Low Battery Threshold");
@@ -828,6 +985,47 @@ public sealed class TrayBatteryApp : ApplicationContext
         RefreshStatsMenu();
         _pollTimer.Start();
         _ = RefreshBatteryAsync(resetBackoff: true);
+    }
+
+    private void ExportHistoryCsv()
+    {
+        if (_isExiting)
+        {
+            return;
+        }
+
+        string defaultFileName = $"{Program.AppName}-history-{DateTime.Now:yyyyMMdd}.csv";
+        using var dialog = new SaveFileDialog
+        {
+            Title = "Export Battery History to CSV",
+            Filter = "CSV files (*.csv)|*.csv|All files (*.*)|*.*",
+            DefaultExt = "csv",
+            FileName = defaultFileName,
+            AddExtension = true,
+            OverwritePrompt = true
+        };
+
+        if (dialog.ShowDialog() != DialogResult.OK || string.IsNullOrWhiteSpace(dialog.FileName))
+        {
+            return;
+        }
+
+        if (_historyStore.ExportToCsv(dialog.FileName, out int exportedCount, out string? errorMessage))
+        {
+            _notifyIcon.ShowBalloonTip(
+                4000,
+                $"{Program.AppName} — CSV Exported",
+                $"Exported {exportedCount} record(s) to {Path.GetFileName(dialog.FileName)}.",
+                ToolTipIcon.Info);
+        }
+        else
+        {
+            _notifyIcon.ShowBalloonTip(
+                5000,
+                $"{Program.AppName} — Export Failed",
+                string.IsNullOrWhiteSpace(errorMessage) ? "Could not write CSV file." : errorMessage,
+                ToolTipIcon.Error);
+        }
     }
 
     private async Task ResetBatteryCounterAsync()
