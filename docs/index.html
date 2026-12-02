@@ -521,14 +521,14 @@
 
     <section class="hero">
       <div>
-        <div class="pill" id="heroPill">v3.0 • Open Source • Windows x64 • .NET 10</div>
+        <div class="pill" id="heroPill">v3.1 • Open Source • Windows x64 • .NET 10</div>
         <h1 id="heroTitle">Live battery monitoring for your Microsoft Modern Mobile Mouse, right in the tray.</h1>
         <p id="heroDesc">
-          <strong>4MBatteryTray</strong> is made specifically for the <strong>Microsoft Modern Mobile Mouse</strong>, reading GATT Battery Service (<code>0x180F</code> / <code>0x2A19</code>) over Bluetooth Low Energy to show live battery percentage, alerts, wake/backoff behavior, and usage history in your Windows system tray.
+          <strong>4MBatteryTray</strong> is made specifically for the <strong>Microsoft Modern Mobile Mouse</strong>, reading GATT Battery Service (<code>0x180F</code> / <code>0x2A19</code>) over Bluetooth Low Energy to show live battery percentage, alerts, wake/backoff behavior, CSV export, and usage history in your Windows system tray.
         </p>
         <div class="cta-group">
-          <a class="btn-primary" id="downloadBtn" href="https://github.com/CanK1906/4MBatteryTray/releases/download/v3.0/4MBatteryTray.exe" download>
-            Download v3.0 (.exe)
+          <a class="btn-primary" id="downloadBtn" href="https://github.com/CanK1906/4MBatteryTray/releases/download/v3.1/4MBatteryTray.exe" download>
+            Download v3.1 (.exe)
           </a>
           <button class="btn-secondary" id="sourceBtn" type="button">
             Inspect Source Code
@@ -587,8 +587,8 @@
         <p id="feat2Desc">Refreshes automatically after Windows wakes from sleep (<code>PowerModes.Resume</code>) and uses progressive backoff (<code>15s</code> to <code>300s</code>) with <code>Retry in Xs (backoff)</code> status while the mouse is asleep or disconnected.</p>
       </div>
       <div class="card">
-        <h3 id="feat3Title">History Log, Cell Counter &amp; Estimate</h3>
-        <p id="feat3Desc">Records readings to <code>%AppData%\4MBatteryTray\battery-history.jsonl</code> (up to 5,000 entries), tracks active cell age with a reset counter, and shows a rough remaining battery estimate.</p>
+        <h3 id="feat3Title">History Log, CSV Export &amp; Estimate</h3>
+        <p id="feat3Desc">Records readings to <code>%AppData%\4MBatteryTray\battery-history.jsonl</code> (up to 5,000 entries, with change/60m heartbeat logging), supports CSV export and cell reset tracking, and shows a stabilized rough remaining estimate (<code>&ge;6h</code>, <code>&ge;5%</code> drop, <code>&ge;15%</code> rebound reset).</p>
       </div>
       <div class="card">
         <h3 id="feat4Title">Lightweight &amp; Zero-Bloat .exe</h3>
@@ -600,7 +600,7 @@
       <h2 id="howToTitle">How to Run &amp; SmartScreen Note</h2>
       <ol class="steps-list">
         <li id="step1">Pair and connect your <strong>Microsoft Modern Mobile Mouse</strong> with Windows over Bluetooth.</li>
-        <li id="step2">Download <code>4MBatteryTray.exe</code> from <strong>v3.0</strong> and run it directly—no setup wizard needed.</li>
+        <li id="step2">Download <code>4MBatteryTray.exe</code> from <strong>v3.1</strong> and run it directly—no setup wizard needed.</li>
         <li id="step3">Because the executable is not signed with a commercial code-signing certificate, Windows SmartScreen may appear on first launch; click <strong>More info</strong> &rarr; <strong>Run anyway</strong> to proceed.</li>
       </ol>
       <div class="compat-bar" id="compatText">
@@ -611,11 +611,11 @@
     <section class="checksum-box">
       <div class="checksum-top">
         <div>
-          <strong id="checksumTitle">Release Integrity — SHA256 Checksum (<code>v3.0 / 4MBatteryTray.exe</code>)</strong>
+          <strong id="checksumTitle">Release Integrity — SHA256 Checksum (<code>v3.1 / 4MBatteryTray.exe</code>)</strong>
         </div>
         <button class="icon-btn" id="copyHashBtn" type="button">Copy SHA256</button>
       </div>
-      <code class="hash-line" id="hashValue">BC0DF2EDD5A1B0CBBE4D9E9DE24D376C9D2FC0058AC9DC0651910EDAE6794002</code>
+      <code class="hash-line" id="hashValue">A338D2F5D2CC4257F18A19420B50CAAB5DEA2942A8BAEBF392FA58743702E13C</code>
     </section>
 
     <footer>
@@ -672,10 +672,10 @@
         langBtn: "TR",
         themeLight: "Light Theme",
         themeDark: "Dark Theme",
-        heroPill: "v3.0 • Open Source • Windows x64 • .NET 10",
+        heroPill: "v3.1 • Open Source • Windows x64 • .NET 10",
         heroTitle: "Live battery monitoring for your Microsoft Modern Mobile Mouse, right in the tray.",
-        heroDesc: "<strong>4MBatteryTray</strong> is made specifically for the <strong>Microsoft Modern Mobile Mouse</strong>, reading GATT Battery Service (<code>0x180F</code> / <code>0x2A19</code>) over Bluetooth Low Energy to show live battery percentage, alerts, wake/backoff behavior, and usage history in your Windows system tray.",
-        downloadBtn: "Download v3.0 (.exe)",
+        heroDesc: "<strong>4MBatteryTray</strong> is made specifically for the <strong>Microsoft Modern Mobile Mouse</strong>, reading GATT Battery Service (<code>0x180F</code> / <code>0x2A19</code>) over Bluetooth Low Energy to show live battery percentage, alerts, wake/backoff behavior, CSV export, and usage history in your Windows system tray.",
+        downloadBtn: "Download v3.1 (.exe)",
         sourceBtn: "Inspect Source Code",
         previewTitle: "Interactive Tray Preview",
         previewHint: "Click battery pill to simulate",
@@ -692,16 +692,16 @@
         feat1Desc: "Shows the mouse battery percentage inside a color-coded tray icon with configurable low-battery alerts (<code>10%</code>–<code>25%</code>), <code>+5%</code> recovery hysteresis, selectable poll intervals, and Windows startup support.",
         feat2Title: "Wake-Up Sync & Backoff Retries",
         feat2Desc: "Refreshes automatically after Windows wakes from sleep (<code>PowerModes.Resume</code>) and uses progressive backoff (<code>15s</code> to <code>300s</code>) with <code>Retry in Xs (backoff)</code> status while the mouse is asleep or disconnected.",
-        feat3Title: "History Log, Cell Counter & Estimate",
-        feat3Desc: "Records readings to <code>%AppData%\\4MBatteryTray\\battery-history.jsonl</code> (up to 5,000 entries), tracks active cell age with a reset counter, and shows a rough remaining battery estimate.",
+        feat3Title: "History Log, CSV Export & Estimate",
+        feat3Desc: "Records readings to <code>%AppData%\\4MBatteryTray\\battery-history.jsonl</code> (up to 5,000 entries, with change/60m heartbeat logging), supports CSV export and cell reset tracking, and shows a stabilized rough remaining estimate (<code>&ge;6h</code>, <code>&ge;5%</code> drop, <code>&ge;15%</code> rebound reset).",
         feat4Title: "Lightweight & Zero-Bloat .exe",
         feat4Desc: "Built as a single self-contained <code>4MBatteryTray.exe</code> (<code>net10.0-windows10.0.22621.0</code>, <code>win-x64</code>) with no installer or heavy background services—staying light on system resources.",
         howToTitle: "How to Run & SmartScreen Note",
         step1: "Pair and connect your <strong>Microsoft Modern Mobile Mouse</strong> with Windows over Bluetooth.",
-        step2: "Download <code>4MBatteryTray.exe</code> from <strong>v3.0</strong> and run it directly—no setup wizard needed.",
+        step2: "Download <code>4MBatteryTray.exe</code> from <strong>v3.1</strong> and run it directly—no setup wizard needed.",
         step3: "Because the executable is not signed with a commercial code-signing certificate, Windows SmartScreen may appear on first launch; click <strong>More info</strong> &rarr; <strong>Run anyway</strong> to proceed.",
         compatText: "<strong>Compatibility:</strong> Windows 10 / Windows 11 (x64) with Bluetooth Low Energy (BLE) &bull; Designed for the Microsoft Modern Mobile Mouse (GATT Battery Service <code>0x180F</code> / <code>0x2A19</code>).",
-        checksumTitle: "Release Integrity — SHA256 Checksum (<code>v3.0 / 4MBatteryTray.exe</code>)",
+        checksumTitle: "Release Integrity — SHA256 Checksum (<code>v3.1 / 4MBatteryTray.exe</code>)",
         copyHash: "Copy SHA256",
         copiedHash: "Copied!",
         authorCredit: "Maintained by <strong>Yusuf Can Kaleoğlu</strong>",
@@ -726,10 +726,10 @@
         langBtn: "EN",
         themeLight: "Açık Tema",
         themeDark: "Koyu Tema",
-        heroPill: "v3.0 • Açık Kaynak • Windows x64 • .NET 10",
+        heroPill: "v3.1 • Açık Kaynak • Windows x64 • .NET 10",
         heroTitle: "Modern Mobile Mouse için anlık pil takibin doğrudan görev çubuğunda.",
-        heroDesc: "<strong>4MBatteryTray</strong>, yalnızca <strong>Microsoft Modern Mobile Mouse</strong> için geliştirildi; BLE üzerinden GATT Pil Servisini (<code>0x180F</code> / <code>0x2A19</code>) okuyarak pil yüzdesini, uyarıları, uyku/deneme durumunu ve geçmiş istatistiklerini tepside gösterir.",
-        downloadBtn: "v3.0 İndir (.exe)",
+        heroDesc: "<strong>4MBatteryTray</strong>, yalnızca <strong>Microsoft Modern Mobile Mouse</strong> için geliştirildi; BLE üzerinden GATT Pil Servisini (<code>0x180F</code> / <code>0x2A19</code>) okuyarak pil yüzdesini, uyarıları, uyku/deneme durumunu, CSV dışa aktarımı ve kullanım geçmişini tepside gösterir.",
+        downloadBtn: "v3.1 İndir (.exe)",
         sourceBtn: "Kaynak Kodu İncele",
         previewTitle: "Tepsi Önizlemesi",
         previewHint: "Durumu denemek için pil simgesine bas",
@@ -746,16 +746,16 @@
         feat1Desc: "Renk değişen tepsi simgesinde pil yüzdesini gösterir; <code>%10</code>–<code>%25</code> uyarı eşiği, <code>+%5</code> toparlanma payı, yenileme aralığı seçimi ve Windows başlangıcında açılma sunar.",
         feat2Title: "Uykudan Uyanma ve Kademeli Tekrar Deneme",
         feat2Desc: "Bilgisayar uykudan uyandığında (<code>PowerModes.Resume</code>) durumu yeniler; fare uykudayken veya bağlı değilken bekleme süresini (<code>15 sn</code>–<code>300 sn</code>) artırıp kalan süreyi gösterir.",
-        feat3Title: "Geçmiş Kaydı, Pil Sayacı ve Süre Tahmini",
-        feat3Desc: "Okumaları <code>%AppData%\\4MBatteryTray\\battery-history.jsonl</code> dosyasına (en fazla 5.000 satır) işler, takılı pilin süresini sıfırlama sayacıyla tutar ve yaklaşık kalan ömür çıkarır.",
+        feat3Title: "Geçmiş Kaydı, CSV Dışa Aktarım ve Süre Tahmini",
+        feat3Desc: "Okumaları <code>%AppData%\\4MBatteryTray\\battery-history.jsonl</code> dosyasına (en fazla 5.000 satır; değişimde anında, sabitse 60 dakikada bir) yazar; CSV dışa aktarım ve pil sıfırlama sayacı sunar; <code>&ge;6 saat</code> ve <code>&ge;%5</code> düşüş şartıyla (<code>+%15</code> sıçramada pencereyi sıfırlayarak) yaklaşık kalan ömür çıkarır.",
         feat4Title: "Sade, Hafif ve Bilgisayarı Yormayan Yapı",
         feat4Desc: "Kurulum gerektirmeyen tek <code>4MBatteryTray.exe</code> (<code>net10.0-windows10.0.22621.0</code>, <code>win-x64</code>) olarak çalışır; arka planda şişkin servisler açmadan sistemi yormaz.",
         howToTitle: "Çalıştırma Adımları ve SmartScreen Uyarısı",
         step1: "<strong>Microsoft Modern Mobile Mouse</strong> cihazınızı Windows Bluetooth ayarlarından eşleştirip bağlayın.",
-        step2: "<strong>v3.0</strong> sürümünden <code>4MBatteryTray.exe</code> dosyasını indirip doğrudan çalıştırın.",
+        step2: "<strong>v3.1</strong> sürümünden <code>4MBatteryTray.exe</code> dosyasını indirip doğrudan çalıştırın.",
         step3: "Ticari kod imzalama sertifikası bulunmadığı için ilk açılışta Windows SmartScreen çıkabilir; devam etmek için <strong>Ek bilgi</strong> &rarr; <strong>Yine de çalıştır</strong> seçeneğine basın.",
         compatText: "<strong>Uyumluluk:</strong> BLE destekli Windows 10 / Windows 11 (x64) &bull; Microsoft Modern Mobile Mouse (GATT Pil Servisi <code>0x180F</code> / <code>0x2A19</code>).",
-        checksumTitle: "Dosya Bütünlüğü — SHA256 Kodu (<code>v3.0 / 4MBatteryTray.exe</code>)",
+        checksumTitle: "Dosya Bütünlüğü — SHA256 Kodu (<code>v3.1 / 4MBatteryTray.exe</code>)",
         copyHash: "SHA256 Kopyala",
         copiedHash: "Kopyalandı!",
         authorCredit: "Geliştiren: <strong>Yusuf Can Kaleoğlu</strong>",
